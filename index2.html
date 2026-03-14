@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html>
+<head>
+
+<meta charset="utf-8">
+<title>Tutor Map</title>
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css"/>
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster/dist/MarkerCluster.css"/>
+
+<style>
+
+body{
+margin:0;
+font-family:Arial;
+}
+
+#map{
+height:100vh;
+}
+
+#toolbar{
+position:absolute;
+top:10px;
+left:10px;
+background:white;
+padding:10px;
+z-index:1000;
+width:250px;
+border-radius:8px;
+box-shadow:0 2px 8px rgba(0,0,0,0.2);
+}
+
+input{
+width:100%;
+padding:6px;
+margin-top:5px;
+}
+
+button{
+margin-top:5px;
+padding:6px;
+width:100%;
+}
+
+</style>
+
+</head>
+
+<body>
+
+<div id="toolbar">
+
+<b>Tìm gia sư</b>
+
+<input id="search" placeholder="Nhập môn hoặc tên">
+
+<button onclick="searchTutor()">Search</button>
+
+<input id="classLat" placeholder="Lat lớp">
+
+<input id="classLng" placeholder="Lng lớp">
+
+<button onclick="findNearest()">Tìm gia sư gần nhất</button>
+
+</div>
+
+<div id="map"></div>
+
+<script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.markercluster/dist/leaflet.markercluster.js"></script>
+
+<script>
+
+const API = "PASTE_GOOGLE_SCRIPT_API_HERE";
+
+let tutors = [];
+
+const map = L.map('map').setView([10.7769,106.7009],11);
+
+L.tileLayer(
+'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png'
+).addTo(map);
+
+const cluster = L.markerClusterGroup();
+
+map.addLayer(cluster);
+
+function getColor(mon){
+
+if(mon=="Toán") return "red";
+if(mon=="Anh") return "blue";
+if(mon=="Lý") return "purple";
+if(mon=="Hóa") return "orange";
+
+return "green";
+
+}
+
+function renderMarkers(data){
+
+cluster.clearLayers();
+
+data.forEach(t=>{
+
+const marker = L.circleMarker(
+[t.Lat,t.Lng],
+{
+radius:8,
+color:getColor(t.Mon)
+}
+)
+
+.bindPopup(
+"<b>"+t.Ten+"</b><br>"+
+"Môn: "+t.Mon
+);
+
+cluster.addLayer(marker);
+
+});
+
+}
+
+fetch(API)
+
+.then(res=>res.json())
+
+.then(data=>{
+
+tutors=data;
+
+renderMarkers(tutors);
+
+});
+
+function searchTutor(){
+
+const key=document
+.getElementById("search")
+.value
+.toLowerCase();
+
+const filtered=tutors.filter(t=>
+
+t.Mon.toLowerCase().includes(key) ||
+t.Ten.toLowerCase().includes(key)
+
+);
+
+renderMarkers(filtered);
+
+}
+
+function distance(lat1,lng1,lat2,lng2){
+
+const R=6371;
+
+const dLat=(lat2-lat1)*Math.PI/180;
+const dLng=(lng2-lng1)*Math.PI/180;
+
+const a=
+Math.sin(dLat/2)*Math.sin(dLat/2)+
+Math.cos(lat1*Math.PI/180)*
+Math.cos(lat2*Math.PI/180)*
+Math.sin(dLng/2)*Math.sin(dLng/2);
+
+const c=2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
+
+return R*c;
+
+}
+
+function findNearest(){
+
+const lat=parseFloat(
+document.getElementById("classLat").value
+);
+
+const lng=parseFloat(
+document.getElementById("classLng").value
+);
+
+let nearest=null;
+
+let min=9999;
+
+tutors.forEach(t=>{
+
+const d=distance(lat,lng,t.Lat,t.Lng);
+
+if(d<min){
+
+min=d;
+
+nearest=t;
+
+}
+
+});
+
+if(nearest){
+
+L.marker([nearest.Lat,nearest.Lng])
+.addTo(map)
+.bindPopup(
+"Gia sư gần nhất:<br>"+nearest.Ten+
+"<br>"+min.toFixed(2)+" km"
+)
+.openPopup();
+
+}
+
+}
+
+</script>
+
+</body>
+
+</html>
